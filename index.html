@@ -1522,10 +1522,10 @@
               </div>
             </div>
 
-            <!-- 3. Indeks Massa Tubuh (IMT) — Tanpa Slider (Input Langsung ATAU Kalkulator BB & TB) -->
+            <!-- 3. Indeks Massa Tubuh (IMT) — Pilihan Kategori atau Kalkulator BB & TB -->
             <div class="field">
               <div class="field-label-row">
-                <label class="field-label" for="imtInput">
+                <label class="field-label" id="bmiLabel">
                   <span class="step-badge">3</span>
                   <span>Indeks Massa Tubuh (IMT)</span>
                 </label>
@@ -1547,33 +1547,30 @@
                 </button>
               </div>
 
-              <!-- Kalkulator BB & TB (Opsional jika belum tahu angka IMT) -->
-              <div id="bmiCalcBox" class="bmi-calc-box hidden">
-                <input type="number" id="bbInput" placeholder="Berat Badan (kg), mis. 60" min="20" max="220" step="0.5" oninput="autoCalcBmi()" />
-                <input type="number" id="tbInput" placeholder="Tinggi Badan (cm), mis. 165" min="100" max="230" step="0.5" oninput="autoCalcBmi()" />
-                <span id="bmiCalcText" class="bmi-calc-res">Masukkan BB &amp; TB untuk menghitung IMT otomatis</span>
-              </div>
-
-              <!-- Input IMT Langsung (tanpa slider) + Kartu Kategori IMT -->
+              <input type="hidden" id="imtVal" value="" />
+              <input type="hidden" id="imtFromCalc" value="0" />
               <div class="imt-panel">
-                <div class="direct-input-wrap" style="background:#ffffff;">
-                  <input type="number" id="imtInput" class="direct-input" placeholder="Masukkan IMT jika sudah tahu, mis. 22.4" min="10" max="60" step="0.1" oninput="syncImt(this.value, false, true)" />
-                  <span class="direct-unit">kg/m&sup2;</span>
-                </div>
-                <div class="bmi-grid" id="bmiGroup" role="radiogroup" aria-label="Kategori Status IMT">
-                  <button type="button" class="bmi-card" role="radio" aria-checked="false" data-cat="0" onclick="selectBmiPreset(17.5)">
+                <div class="bmi-grid" id="bmiGroup" role="radiogroup" aria-labelledby="bmiLabel">
+                  <button type="button" class="bmi-card" role="radio" aria-checked="false" data-cat="0" onclick="selectBmiCategory('0', 17.5)">
                     <div class="bmi-title"><span>BB Kurang</span><span class="bmi-chip">Kurus</span></div>
                     <div class="bmi-sub">IMT &lt; 18,5 kg/m&sup2;</div>
                   </button>
-                  <button type="button" class="bmi-card" role="radio" aria-checked="false" data-cat="1" onclick="selectBmiPreset(22.4)">
+                  <button type="button" class="bmi-card" role="radio" aria-checked="false" data-cat="1" onclick="selectBmiCategory('1', 22.0)">
                     <div class="bmi-title"><span>Normal</span><span class="bmi-chip">Ideal</span></div>
                     <div class="bmi-sub">IMT 18,5 &ndash; 24,9 kg/m&sup2;</div>
                   </button>
-                  <button type="button" class="bmi-card" role="radio" aria-checked="false" data-cat="2" onclick="selectBmiPreset(27.5)">
+                  <button type="button" class="bmi-card" role="radio" aria-checked="false" data-cat="2" onclick="selectBmiCategory('2', 27.5)">
                     <div class="bmi-title"><span>BB Lebih</span><span class="bmi-chip">Gemuk</span></div>
                     <div class="bmi-sub">IMT &ge; 25,0 kg/m&sup2;</div>
                   </button>
                 </div>
+              </div>
+
+              <!-- Kalkulator BB & TB (Opsional jika belum tahu kategori IMT) -->
+              <div id="bmiCalcBox" class="bmi-calc-box hidden">
+                <input type="number" id="bbInput" placeholder="Berat Badan (kg), mis. 60" min="20" max="220" step="0.5" oninput="autoCalcBmi()" />
+                <input type="number" id="tbInput" placeholder="Tinggi Badan (cm), mis. 165" min="100" max="230" step="0.5" oninput="autoCalcBmi()" />
+                <span id="bmiCalcText" class="bmi-calc-res">Masukkan BB &amp; TB untuk memilih kategori IMT otomatis</span>
               </div>
             </div>
 
@@ -2128,6 +2125,9 @@
       return 1;
     }
 
+    // Opsional: URL Google Apps Script Web App jika ingin menyimpan log ke Google Sheets
+    const GSHEET_WEBAPP_URL = "";
+
     function toggleBmiCalc() {
       const box = document.getElementById("bmiCalcBox");
       const btn = document.getElementById("bmiCalcToggle");
@@ -2135,43 +2135,19 @@
       if (btn) btn.setAttribute("aria-expanded", isHidden ? "false" : "true");
     }
 
-    function syncImt(val, silent, fromDirectInput) {
-      const rawStr = String(val).trim();
-      if (rawStr === "") {
-        document.querySelectorAll("#bmiGroup .bmi-card").forEach((card) => {
-          card.setAttribute("aria-checked", "false");
-        });
-        if (!silent) markInputsChanged();
-        return;
-      }
-
-      let num = parseFloat(rawStr);
-      if (isNaN(num)) return;
-
-      if (!fromDirectInput) {
-        document.getElementById("imtInput").value = num.toFixed(1);
-      }
-
-      let cat = "1";
-      if (num < 18.5) cat = "0";
-      else if (num >= 25.0) cat = "2";
-
+    function selectBmiCategory(cat, repImt, fromCalc) {
+      document.getElementById("imtVal").value = String(repImt);
+      document.getElementById("imtFromCalc").value = fromCalc ? "1" : "0";
       document.querySelectorAll("#bmiGroup .bmi-card").forEach((card) => {
-        card.setAttribute("aria-checked", card.getAttribute("data-cat") === cat ? "true" : "false");
+        card.setAttribute("aria-checked", card.getAttribute("data-cat") === String(cat) ? "true" : "false");
       });
 
-      if (fromDirectInput) {
+      if (!fromCalc) {
         document.getElementById("bbInput").value = "";
         document.getElementById("tbInput").value = "";
-        document.getElementById("bmiCalcText").textContent =
-          `IMT diinput langsung: ${num.toFixed(1).replace(".", ",")} kg/m²`;
+        document.getElementById("bmiCalcText").textContent = "Masukkan BB & TB untuk memilih kategori IMT otomatis";
       }
-      if (!silent) markInputsChanged();
-    }
-
-    function selectBmiPreset(presetImt) {
-      document.getElementById("imtInput").value = presetImt.toFixed(1);
-      syncImt(presetImt, false, true);
+      markInputsChanged();
     }
 
     function autoCalcBmi() {
@@ -2179,16 +2155,22 @@
       const tbCm = parseFloat(document.getElementById("tbInput").value);
       const out = document.getElementById("bmiCalcText");
       if (!bb || !tbCm || tbCm < 80) {
-        out.textContent = "Masukkan BB (kg) & TB (cm) untuk menghitung IMT otomatis";
+        out.textContent = "Masukkan BB (kg) & TB (cm) untuk memilih kategori IMT otomatis";
         return;
       }
       const imt = bb / Math.pow(tbCm / 100, 2);
+      let cat = "1";
       let label = "Normal / Ideal";
-      if (imt < 18.5) label = "BB Kurang / Kurus";
-      else if (imt >= 25.0) label = "BB Lebih / Gemuk";
+      if (imt < 18.5) {
+        cat = "0";
+        label = "BB Kurang / Kurus";
+      } else if (imt >= 25.0) {
+        cat = "2";
+        label = "BB Lebih / Gemuk";
+      }
 
       out.textContent = `Hasil Kalkulator: IMT ${imt.toFixed(1).replace(".", ",")} kg/m² (${label})`;
-      syncImt(imt, false, false);
+      selectBmiCategory(cat, Number(imt.toFixed(1)), true);
     }
 
     function syncScreenTime(val, silent) {
@@ -2253,10 +2235,11 @@
       // Kosongkan seluruh input secara silent agar hasil prediksi yang baru dihitung tetap tampil
       document.getElementById("usiaInput").value = "";
       document.getElementById("domisiliInput").value = "";
-      document.getElementById("imtInput").value = "";
+      document.getElementById("imtVal").value = "";
+      document.getElementById("imtFromCalc").value = "0";
       document.getElementById("bbInput").value = "";
       document.getElementById("tbInput").value = "";
-      document.getElementById("bmiCalcText").textContent = "Masukkan BB & TB untuk menghitung IMT otomatis";
+      document.getElementById("bmiCalcText").textContent = "Masukkan BB & TB untuk memilih kategori IMT otomatis";
       document.getElementById("bmiCalcBox").classList.add("hidden");
       document.getElementById("bmiCalcToggle").setAttribute("aria-expanded", "false");
 
@@ -2351,7 +2334,8 @@
       const errEl = document.getElementById("formError");
       const usiaRaw = document.getElementById("usiaInput").value.trim();
       const domisiliText = document.getElementById("domisiliInput").value.trim();
-      const imtRaw = document.getElementById("imtInput").value.trim();
+      const imtRaw = document.getElementById("imtVal").value.trim();
+      const imtFromCalc = document.getElementById("imtFromCalc").value === "1";
 
       const usia = parseFloat(usiaRaw);
       if (!usiaRaw || isNaN(usia) || usia < 5 || usia > 110) {
@@ -2369,10 +2353,10 @@
       }
 
       const imt = parseFloat(imtRaw);
-      if (!imtRaw || isNaN(imt) || imt < 10 || imt > 60) {
-        errEl.textContent = "Mohon isi angka IMT atau hitung menggunakan tombol Hitung dari BB & TB terlebih dahulu.";
+      if (!imtRaw || isNaN(imt)) {
+        errEl.textContent = "Mohon pilih kategori IMT (BB Kurang / Normal / BB Lebih) atau hitung dari BB & TB terlebih dahulu.";
         errEl.classList.remove("hidden");
-        document.getElementById("imtInput").focus();
+        document.getElementById("bmiGroup").scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
 
@@ -2479,18 +2463,42 @@
         factors.push({ cls: "down", text: `\u2193 Domisili: ${safeDom}` });
       }
 
-      const imtFmt = imt.toFixed(1).replace(".", ",");
+      const imtSuffix = imtFromCalc ? ` (${imt.toFixed(1).replace(".", ",")} kg/m\u00b2)` : "";
+      let imtCategoryLabel = "Normal";
       if (imt >= 25.0) {
-        factors.push({ cls: "up", text: `\u2191 IMT Lebih (${imtFmt} kg/m\u00b2)` });
+        imtCategoryLabel = "BB Lebih";
+        factors.push({ cls: "up", text: `\u2191 IMT BB Lebih${imtSuffix}` });
       } else if (imt < 18.5) {
-        factors.push({ cls: "up", text: `\u2191 IMT Kurang (${imtFmt} kg/m\u00b2)` });
+        imtCategoryLabel = "BB Kurang";
+        factors.push({ cls: "up", text: `\u2191 IMT BB Kurang${imtSuffix}` });
       } else {
-        factors.push({ cls: "down", text: `\u2193 IMT Ideal (${imtFmt} kg/m\u00b2)` });
+        factors.push({ cls: "down", text: `\u2193 IMT Normal / Ideal${imtSuffix}` });
       }
 
       document.getElementById("factorList").innerHTML = factors
         .map((f) => `<span class="factor-tag ${f.cls}">${f.text}</span>`)
         .join("");
+
+      if (GSHEET_WEBAPP_URL) {
+        fetch(GSHEET_WEBAPP_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            timestamp: new Date().toISOString(),
+            usia: Math.round(usia),
+            domisili: domisiliText,
+            kategori_imt: imtCategoryLabel,
+            nilai_imt: imtFromCalc ? Number(imt.toFixed(1)) : "",
+            screen_time_jam: screenTime,
+            durasi_tidur_jam: durasiTidur,
+            skor_osdi: osdiSnapshot ? Number(osdiSnapshot.score.toFixed(1)) : "",
+            osdi_13: osdi13 === 1 ? "Ya (>=13)" : "Tidak (<13)",
+            probabilitas_risiko_pct: Number(pConsensus.toFixed(1)),
+            status_prediksi: catText
+          })
+        }).catch(() => {});
+      }
 
       // Kosongkan input form secara otomatis setelah perhitungan selesai
       clearInputsAfterPredict();
